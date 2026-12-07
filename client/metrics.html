@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  metrics.html -- Live server monitoring dashboard (refreshes every second).
+  Owner: Member 4 (Client UI, Metrics & Performance)
+  Open on the laptop:  http://localhost:8080/metrics.html
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server Metrics</title>
+  <style>
+    :root {
+      --bg: #f4f4f2; --surface: #fcfcfb; --text: #0b0b0b; --muted: #52514e;
+      --line: #e2e1dc; --s1: #2a78d6; --s2: #eb6834;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #121211; --surface: #1a1a19; --text: #fff; --muted: #c3c2b7;
+              --line: #333331; --s1: #3987e5; --s2: #d95926; }
+    }
+    body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif;
+           background: var(--bg); color: var(--text); }
+    h1 { font-size: 22px; margin: 0 0 12px; }
+    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .tile .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .tile .k { color: var(--muted); font-size: 13px; }
+    .tile.main { border: 2px solid var(--s1); }
+    .tile.main .v { font-size: 34px; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
+    .chart { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; position: relative; }
+    .chart h2 { font-size: 15px; margin: 0 0 6px; }
+    .legend { font-size: 13px; color: var(--muted); display: flex; gap: 14px; }
+    .legend span::before { content: ""; display: inline-block; width: 14px; height: 2px;
+                           vertical-align: middle; margin-right: 5px; background: var(--c); }
+    canvas { width: 100%; height: 180px; display: block; }
+    .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+           border-radius: 8px; padding: 4px 8px; font-size: 12px; display: none; white-space: nowrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: var(--surface);
+            border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--line);
+             font-variant-numeric: tabular-nums; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 13px; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Server metrics <span id="up" class="muted"></span></h1>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="charts">
+    <div class="chart">
+      <h2>Transmission rate (bytes / s)</h2>
+      <div class="legend"><span style="--c: var(--s1)">received</span><span style="--c: var(--s2)">sent</span></div>
+      <canvas id="c-bytes"></canvas><div class="tip"></div>
+    </div>
+    <div class="chart">
+      <h2>Messages stored per second</h2>
+      <canvas id="c-msgs"></canvas><div class="tip"></div>
+    </div>
+  </div>
+
+  <table>
+    <thead><tr><th>Online now</th><th>Connected with</th></tr></thead>
+    <tbody id="online-table"></tbody>
+  </table>
+
+  <table>
+    <thead><tr><th>Protocol</th><th>Messages</th><th>Duplicates dropped</th>
+      <th>Bytes in</th><th>Bytes out</th><th>Avg. processing (ms)</th></tr></thead>
+    <tbody id="proto-table"></tbody>
+  </table>
+  <p class="muted">"Active connections" counts every connected phone/browser: each open WebSocket (A) plus each GTP page (B) whose heartbeat arrived in the last 7 s. A phone that disappears (closed tab, airplane mode) is removed within about 10 s.<br>
+    "http" = web page files and the /api requests (login, users, groups).
+    Processing = time for the server to store a message and hand it to all recipients.</p>
+
+  <script src="js/metrics.js"></script>
+</body>
+</html>
