@@ -281,6 +281,53 @@ class ChatSystemTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(c.start(), 1)
         c.ws.writer.close()
 
+    # ------------------------------------------------ receipts (double ticks)
+    async def next_receipt(self, client):
+        """Skip normal messages (e.g. copies of my own) until a receipt arrives."""
+        while True:
+            m = await client.next_message()
+            if m.get("receipt"):
+                return m
+
+    async def test_receipts_delivered_and_read_across_protocols(self):
+        a = await self.client(JsonWsClient, "alice")
+        b = await self.client(GtpClient, "bob")
+        await a.send("hello", to="bob")
+        m = await b.next_message()
+        for kind in ("delivered", "read"):                  # two grey ticks, then blue
+            ack = await b.send(m["id"], to="alice", msg_id=kind[0] + "-" + m["id"],
+                               receipt=kind)
+            self.assertEqual(ack["type"], "ack")
+            r = await self.next_receipt(a)
+            self.assertEqual((r["receipt"], r["body"], r["from"]), (kind, m["id"], "bob"))
+        again = await b.send(m["id"], to="alice", msg_id="r-" + m["id"], receipt="read")
+        self.assertTrue(again["duplicate"])                 # a receipt is never stored twice
+        self.assertEqual(self.chat.storage.count_messages(), 1)   # receipts are not chat messages
+
+    async def test_receipt_rules(self):
+        a = await self.client(JsonWsClient, "alice")
+        b = await self.client(GtpClient, "bob")
+        c = await self.client(JsonWsClient, "carol")
+        await a.send("for bob only", to="bob", msg_id="m1")
+        g = await create_group(HOST, self.port, a.token, "team", ["bob", "carol"])
+        bad = [await c.send("m1", to="alice", receipt="read"),     # carol never got m1
+               await b.send("m1", to="alice", receipt="seen"),     # unknown receipt type
+               await b.send("nope", to="alice", receipt="read"),   # no such message
+               await b.send("m1", group=g["id"], receipt="read")]  # receipts are one-to-one
+        self.assertEqual([r["type"] for r in bad], ["error"] * 4)
+
+    async def test_offline_sender_gets_receipt_later(self):
+        a = await self.client(JsonWsClient, "alice")
+        b = await self.client(GtpClient, "bob")
+        ack = await a.send("are you there?", to="bob", msg_id="m2")
+        await b.next_message()
+        await a.close(abrupt=True)                          # alice goes offline
+        self.clients.remove(a)
+        await b.send("m2", to="alice", msg_id="r-m2", receipt="read")
+        a2 = await self.client(GtpClient, "alice", since=ack["seq"])   # back, on B
+        r = await self.next_receipt(a2)
+        self.assertEqual((r["receipt"], r["body"]), ("read", "m2"))
+
 
 if __name__ == "__main__":
     unittest.main()
