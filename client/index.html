@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<!--
+  index.html -- The mobile web client (one page app).
+  Owner: Member 4 (Client UI, Metrics & Performance)
+  Served by our own Python HTTP server; phones open http://<laptop-ip>:8080
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c5cab">
+  <title>GUC Chat</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ============================ LOGIN ============================ -->
+  <main id="login-view" class="login">
+    <form id="login-form" class="card" autocomplete="on">
+      <h1>GUC Chat</h1>
+      <p class="muted">CSEN 503 real-time messaging</p>
+      <label>Username
+        <input id="username" name="username" required minlength="2" maxlength="20"
+               autocapitalize="off" autocorrect="off" spellcheck="false">
+      </label>
+      <label>Password
+        <input id="password" name="password" type="password" required minlength="4">
+      </label>
+      <fieldset class="proto-choice">
+        <legend>Messaging protocol</legend>
+        <label><input type="radio" name="proto" value="jsonws" checked>
+          <span><b>A · JSON-WS</b><small>JSON over WebSocket (push)</small></span></label>
+        <label><input type="radio" name="proto" value="gtp">
+          <span><b>B · GTP</b><small>Text protocol over HTTP long-polling (pull)</small></span></label>
+      </fieldset>
+      <div class="row">
+        <button type="submit" id="login-btn" class="primary">Log in</button>
+        <button type="button" id="register-btn">Register</button>
+      </div>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- ============================ CHAT ============================= -->
+  <div id="main-view" class="app" hidden>
+    <header class="topbar">
+      <span class="brand">GUC Chat</span>
+      <span id="status" class="status" title="connection"><i></i><span id="status-text">connecting</span></span>
+      <span class="spacer"></span>
+      <button id="proto-btn" class="chip" title="Switch protocol">JSON-WS</button>
+      <button id="rtt-btn" class="chip" title="Latency test">— ms</button>
+      <button id="logout-btn" class="chip">Logout</button>
+    </header>
+
+    <div class="panes">
+      <aside id="list-pane" class="list-pane">
+        <div class="list-head">
+          <span>Signed in as <b id="me"></b></span>
+          <button id="new-group-btn" class="small">+ Group</button>
+        </div>
+        <ul id="chat-list" class="chat-list"></ul>
+      </aside>
+
+      <section id="chat-pane" class="chat-pane">
+        <div id="no-chat" class="no-chat">Pick a person or group to start chatting</div>
+        <div class="chat-header">
+          <button id="back-btn" class="back" aria-label="Back">‹</button>
+          <div>
+            <div id="chat-title" class="chat-title"></div>
+            <div id="chat-sub" class="muted small-text"></div>
+          </div>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <form id="composer" class="composer">
+          <textarea id="input" rows="1" maxlength="4000" placeholder="Message"></textarea>
+          <button type="submit" class="primary">Send</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- New group dialog -->
+  <dialog id="group-dialog">
+    <form id="group-form" method="dialog" class="card">
+      <h2>New group</h2>
+      <label>Name <input id="group-name" maxlength="40" required></label>
+      <p class="muted">Members</p>
+      <div id="group-members" class="member-list"></div>
+      <p id="group-error" class="error"></p>
+      <div class="row">
+        <button type="submit" class="primary" value="create">Create</button>
+        <button type="button" id="group-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Latency test dialog (used for the performance measurements) -->
+  <dialog id="rtt-dialog">
+    <div class="card">
+      <h2>Latency test</h2>
+      <p class="muted">Sends 20 PINGs with the current protocol and measures the
+        round-trip time (RTT). Use it near / far from the Wi-Fi access point.</p>
+      <pre id="rtt-result">Not run yet.</pre>
+      <div class="row">
+        <button id="rtt-run" class="primary">Run 20 pings</button>
+        <button id="rtt-close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="js/util.js"></script>
+  <script src="js/proto_jsonws.js"></script>
+  <script src="js/proto_gtp.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
