@@ -78,7 +78,7 @@ GitHub credits whoever is set as the commit **author**. Pick one of these option
 ## 2. How hard is this project?
 - **Medium difficulty overall.** The networking ideas (sockets, HTTP, message formats) are exactly the course material. Most of the effort goes into **correctness details**: reconnecting, no loss, no duplicates, phones on real Wi-Fi.
 - The provided code already works end to end, and it was re-checked against Rubric V1 on 6 Dec:
-  - 15 automated tests on Python 3.11–3.13
+  - 18 automated tests on Python 3.11–3.13
   - simulated phones in a real browser on both protocols: offline/online, groups, a second device, server restart
   - a stress test with random connection drops: exactly-once delivery
   - malformed-input fuzzing: the server keeps running
@@ -184,7 +184,7 @@ Pick one each. Suggested changes:
   6. Log in on another device → the full history appears (persistence).
 - [ ] Phones: set **auto-lock to about 10 minutes** (a locked phone drops its connection).
 - [ ] Do one **full rehearsal** with the **same laptop, phones and hotspot** you will bring. Some hotspots block phone-to-phone traffic ("client isolation"), so test it. The graders do not debug for you.
-- [ ] Be ready to show `python tools/show_db.py` (passwords are only salt + hash) and the 15 tests.
+- [ ] Be ready to show `python tools/show_db.py` (passwords are only salt + hash) and the 18 tests.
 - [ ] Have the GitHub link ready. No printed copy is needed.
 
 ---
