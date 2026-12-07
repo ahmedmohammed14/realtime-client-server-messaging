@@ -11,6 +11,9 @@
  *   * remember lastSeq (highest seq received) so a reconnect asks only for
  *     what is missing -> instant sync, no manual refresh
  *   * render separate chat logs per person and per group
+ *   * RECEIPTS (ticks): ✓ = stored on the server, ✓✓ = delivered to the
+ *     other phone, blue ✓✓ = read. A phone confirms by sending a tiny
+ *     "receipt" message back to the sender (one-to-one chats only).
  */
 "use strict";
 
@@ -30,6 +33,8 @@ const state = {
   current: null,        // open chat key: "u:<name>" or "g:<id>"
   unread: {},           // chat key -> count
   loadedAt: 0,          // when this page started (history before = not "unread")
+  ticks: new Map(),     // my message id -> 2 (delivered) or 3 (read)
+  receipted: new Set(), // receipts already sent: "delivered:<id>" / "read:<id>"
 };
 
 // ---------------------------------------------------------------- helpers
@@ -68,8 +73,13 @@ function startSession(username, token, proto) {
   state.messages.clear();
   state.lastSeq = 0;            // fresh page: ask the server for full history
   state.loadedAt = Date.now() / 1000;
+  state.ticks.clear();
+  state.receipted.clear();
   state.outbox = store.get(`outbox:${username}`, []);
-  for (const m of state.outbox) state.messages.set(msgKey(m), m);
+  for (const m of state.outbox) {
+    if (m.receipt) state.receipted.add(m.receipt + ":" + m.body);   // not shown
+    else state.messages.set(msgKey(m), m);
+  }
   $("#me").textContent = username;
   $("#login-view").hidden = true;
   $("#main-view").hidden = false;
@@ -141,6 +151,10 @@ function receiveMessages(list) {
     // sync starts. (Must be updated even for duplicates, or a GTP POLL would
     // keep asking for the same message forever.)
     if (m.seq > state.lastSeq) state.lastSeq = m.seq;
+    if (m.receipt) {                                   // a tick update, not a chat message
+      if (noteReceipt(m)) touchedCurrent = true;
+      continue;
+    }
     const existing = state.messages.get(key);
     if (existing && existing.seq) continue;          // duplicate: ignore
     // New message, or the server copy of one of my pending messages.
@@ -157,6 +171,53 @@ function receiveMessages(list) {
   }
   renderChatList();
   if (touchedCurrent) renderMessages();
+  scheduleReceipts();
+}
+
+// ================================================== RECEIPTS (double ticks)
+// A receipt is a tiny message back to the sender: receipt = "delivered" or
+// "read", body = the id of the message it confirms. It goes through the
+// outbox like any message, so it can't be lost or stored twice either.
+
+/** A receipt arrived. Returns true if a tick in the open chat changed. */
+function noteReceipt(r) {
+  if (r.from === state.me) {                 // sent by me (maybe from my other phone)
+    state.receipted.add(r.receipt + ":" + r.body);
+    return false;
+  }
+  const level = r.receipt === "read" ? 3 : 2;
+  if ((state.ticks.get(r.body) || 1) >= level) return false;   // ticks never go back
+  state.ticks.set(r.body, level);
+  const mine = state.messages.get(state.me + ":" + r.body);
+  return !!mine && chatKeyOf(mine) === state.current;
+}
+
+let receiptTimer = null;
+function scheduleReceipts() {
+  // Wait a moment, so a whole history batch (with my old receipts) is seen first.
+  clearTimeout(receiptTimer);
+  receiptTimer = setTimeout(sendReceipts, 300);
+}
+
+/** Confirm each one-to-one message I received: "read" if its chat is open on screen. */
+function sendReceipts() {
+  const onScreen = document.visibilityState === "visible";
+  for (const m of state.messages.values()) {
+    if (m.from === state.me || m.group != null || !m.seq) continue;
+    if (onScreen && chatKeyOf(m) === state.current) sendReceipt(m, "read");
+    else if (!state.receipted.has("read:" + m.id)) sendReceipt(m, "delivered");
+  }
+}
+
+function sendReceipt(m, kind) {
+  const key = kind + ":" + m.id;
+  if (state.receipted.has(key)) return;      // already sent once
+  state.receipted.add(key);
+  const r = { id: kind[0] + "-" + m.id, from: state.me, to: m.from, group: null,
+              body: m.id, receipt: kind, ts: Date.now() / 1000, seq: null };
+  state.outbox.push(r);
+  saveOutbox();
+  trySend(r);
 }
 
 // ================================================================== SENDING
@@ -328,9 +389,13 @@ function renderMessages() {
   const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   box.innerHTML = list.map(m => {
     const mine = m.from === state.me;
+    const level = m.group == null ? state.ticks.get(m.id) || 1 : 1;   // no receipts in groups
     const tick = m.failed ? `<span class="tick fail" title="${escapeHtml(m.failed)}">✗ not sent</span>`
       : m.pending ? `<span class="tick" title="waiting for server">⏳</span>`
-      : mine ? `<span class="tick" title="stored on server, seq ${m.seq}">✓</span>` : "";
+      : !mine ? ""
+      : level === 3 ? `<span class="tick read" title="read">✓✓</span>`
+      : level === 2 ? `<span class="tick" title="delivered to the other phone">✓✓</span>`
+      : `<span class="tick" title="stored on server, seq ${m.seq}">✓</span>`;
     return `<div class="msg ${mine ? "mine" : ""}">
       ${isGroup && !mine ? `<div class="from">${escapeHtml(m.from)}</div>` : ""}
       <div class="body">${escapeHtml(m.body)}</div>
@@ -354,6 +419,7 @@ function openChat(key) {
   state.current = key;
   delete state.unread[key];
   renderAll();
+  scheduleReceipts();               // the messages in this chat are now "read"
   $("#messages").scrollTop = $("#messages").scrollHeight;
   if (window.matchMedia("(min-width: 760px)").matches) $("#input").focus();
 }
@@ -435,6 +501,11 @@ function init() {
     input.value = "";
     autoGrow(input);
     input.focus();
+  });
+
+  // Back to the app (screen unlocked, tab shown): the open chat is now read.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") scheduleReceipts();
   });
 
   setInterval(updateRtt, 5000);
