@@ -141,6 +141,7 @@ h2 { margin: 0 0 8px; font-size: 20px; }
 .msg .body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg .info { font-size: 11px; color: var(--muted); text-align: right; }
 .tick.fail { color: var(--bad); }
+.tick.read { color: #1a8cff; font-weight: 700; }   /* blue double tick = read */
 .composer {
   display: flex; gap: 8px; padding: 8px; background: var(--surface);
   border-top: 1px solid var(--line); padding-bottom: max(8px, env(safe-area-inset-bottom));
