@@ -23,6 +23,8 @@ Syntax -- deliberately modelled on HTTP (Lecture 2) and SMTP (Lecture 3):
 Commands (client -> server):
     SEND GTP/1.0            headers: Token, Msg-Id, To | Group, Content-Length
                             body   : the message text (UTF-8)
+                            optional "Receipt: delivered|read": then the body is
+                            the Msg-Id of the message being confirmed (ticks)
     POLL GTP/1.0            headers: Token, Since  (highest seq I have)
     PING GTP/1.0            headers: Token, T  (T is echoed back: RTT measurement;
                             the phone also sends a PING every 2 s as a heartbeat)
@@ -41,6 +43,7 @@ Responses (server -> client):
     POLL  -> 200 + headers Count, Last-Seq, Server-Time, then Count blocks:
                 MSG <seq> CRLF
                 Msg-Id / From / To | Group + Group-Name / Time CRLF
+                (Receipt: delivered|read  CRLF   only for a receipt)
                 Content-Length: n CRLF
                 CRLF
                 <n bytes of text>
@@ -125,6 +128,8 @@ def encode_msg_block(msg):
                   "Group-Name: " + _clean(msg["group_name"])]
     else:
         lines.append("To: " + _clean(msg["to"]))
+    if msg["receipt"]:
+        lines.append("Receipt: " + msg["receipt"])
     lines += ["Time: %.3f" % msg["ts"], "Content-Length: %d" % len(body)]
     return ("\r\n".join(lines) + "\r\n\r\n").encode("utf-8") + body
 
@@ -162,7 +167,8 @@ class GtpProtocol:
         try:
             msg, is_new = self.chat.send(
                 user, headers.get("msg-id"), body, "gtp",
-                to=headers.get("to"), group=headers.get("group"))
+                to=headers.get("to"), group=headers.get("group"),
+                receipt=headers.get("receipt"))
         except ChatError as e:
             code = 403 if "not a member" in str(e) else 400
             raise GtpError(code, str(e))
