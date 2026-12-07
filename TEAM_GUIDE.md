@@ -123,7 +123,7 @@ Pick one each. Suggested changes:
 - Show "typing…" indicators. This needs a new JSON-WS message type; the GTP side can ignore it.
 - Add a `HISTORY` command to GTP that returns the last N messages of one chat.
 - Add a max-message-rate limit per user in `chat_service.py` (anti-spam), with an error code.
-- Show "read ✓✓" receipts: a new message type, then update `renderMessages`.
+- (Done in the final version: delivered ✓✓ and read blue ✓✓ receipts, sent as tiny messages with `receipt` = `delivered`/`read`.)
 - Add a metric: average **payload bytes vs header bytes** per protocol (useful in the report).
 
 **Week D: measure, write, rehearse**
@@ -137,6 +137,7 @@ Pick one each. Suggested changes:
 - Walk through what happens, layer by layer, when Phone A sends "hi" to Phone B on Protocol A. Then on Protocol B.
 - How do you guarantee no message loss? No duplication? (seq + since, outbox + ACK, UUID + UNIQUE)
 - Phone B was offline and comes back. What exactly does it send, and what does the server answer?
+- What do ⏳, ✓, ✓✓ and blue ✓✓ mean? How does the sender learn that the receiver got or read the message? (a receipt message travels back through the server)
 - Why does the server bind to 0.0.0.0? How do phones find the server?
 - Why TCP and not UDP for chat?
 
