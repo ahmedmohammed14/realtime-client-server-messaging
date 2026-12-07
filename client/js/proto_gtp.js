@@ -90,6 +90,7 @@ function gtpDecodeResponse(bytes) {
       group_name: h["group-name"] || null,
       body,
       ts: Number(h["time"]),
+      receipt: h["receipt"] || null,      // "delivered" / "read" for a receipt
     });
   }
   return res;
@@ -198,6 +199,7 @@ class GtpTransport {
     if (!this.online) throw new Error("offline");
     const headers = { "Msg-Id": msg.id };
     if (msg.group != null) headers.Group = msg.group; else headers.To = msg.to;
+    if (msg.receipt) headers.Receipt = msg.receipt;
     let r;
     try {
       r = await this._request("SEND", headers, msg.body, 8000);
