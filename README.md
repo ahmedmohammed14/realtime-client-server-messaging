@@ -1,6 +1,6 @@
 # GUC Chat: Real-Time Client-Server Messaging (CSEN 503, Winter 2026)
 
-**Team:** _Member 1 (ID)_ · _Member 2 (ID)_ · _Member 3 (ID)_ · _Member 4 (ID)_ · **TA:** _name_
+**Team:** _Member 1 Seif Emad (64-21285)_ · _Member 2 Yousef Mohammed (64-1277)_ · _Member 3 Ahmed Hani (64-27417)_ · _Member 4 Ahmed Abdelnasser (64-25939)_ · **TA:** _Abdelrahman_
 
 ## 1. What it is and how to run it
 - A real-time chat. **One laptop runs the server** (Python 3.8+, standard library only, nothing to install). **Phones are the clients**: a mobile web page served by the same server, on the same Wi-Fi or hotspot.
