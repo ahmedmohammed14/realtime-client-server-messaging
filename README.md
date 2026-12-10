@@ -89,40 +89,39 @@ A small REST API (HTTP + JSON) handles login, users, groups and metrics. It is n
 
 ## 6. Performance evaluation
 - **Method:**
-  - `tools/benchmark.py` runs the sender and the receiver in one program on a second laptop over our hotspot. One clock gives exact one-way latency.
-  - Phones use the app's 20-ping RTT test.
-  - A separate test server and database are used.
-- **Metric 1: latency and protocol comparison.** 1 sender → 1 receiver, 50-byte messages, 200 per protocol, _ m from the hotspot.
+  - `tools/benchmark.py` runs the sender and the receiver in one program on the same desktop PC as a separate test server (port 8090, own database). One clock gives exact one-way latency; no Wi-Fi is on this path, so it measures the server and protocol cost.
+  - The phone uses the app's 20-ping RTT test over our home Wi-Fi (the PC is wired to the same router).
+- **Metric 1: latency and protocol comparison.** 1 sender → 1 receiver, 50-byte messages, 200 per protocol, server and benchmark on the same PC.
 
 | Protocol | avg ms | p50 ms | p95 ms | max ms |
 |---|---|---|---|---|
-| JSON-WS | _ | _ | _ | _ |
-| GTP | _ | _ | _ | _ |
+| JSON-WS | 30.3 | 21.9 | 61.2 | 221.5 |
+| GTP | 25.8 | 20.6 | 59.4 | 126.6 |
 
-- _Why:_
-- **Metric 2: near vs. far from the hotspot.** Phone RTT test, 20 pings per value, 1 m vs. _ m behind a wall.
+- _Why:_ Both medians are about 21 ms. With no network in between, most of the time is the server saving each message in SQLite (a disk write) before forwarding it, so the protocol itself adds little. GTP is not slower here because the receiver's POLL is already waiting at the server, so the answer goes out at once. The max values are single spikes (disk or OS pauses).
+- **Metric 2: near vs. far from the Wi-Fi router.** Phone RTT test, 20 pings per value, 1 m vs. 3–4 m behind two walls.
 
 | Protocol | near: avg / max ms | far: avg / max ms |
 |---|---|---|
-| JSON-WS | _ | _ |
-| GTP | _ | _ |
+| JSON-WS | 6.0 / 29 | 6.0 / 13 |
+| GTP | 12.2 / 47 | 30.2 / 81 |
 
-- _Why:_
+- _Why:_ A JSON-WS ping is one small frame each way on the WebSocket that is already open, so the weaker signal hardly changed it. A GTP ping is a full HTTP request and response with headers, so it is about twice as slow near the router, and far away it rose to 30 ms: more bytes per ping give more chances for Wi-Fi retransmissions through the walls.
 - **Metric 3: scalability.** Pairs of clients all sending at once, 20 × 50-byte messages each.
 
 | Clients | JSON-WS: avg ms · msgs/s | GTP: avg ms · msgs/s |
 |---|---|---|
-| 2 | _ | _ |
-| 10 | _ | _ |
-| 20 | _ | _ |
-| 50 | _ | _ |
+| 2 | 24.0 · 41.5 | 21.2 · 47.0 |
+| 10 | 117.6 · 35.5 | 162.9 · 30.4 |
+| 20 | 271.5 · 34.0 | 297.9 · 33.0 |
+| 50 | 600.3 · 35.3 | 709.0 · 34.5 |
 
-- _Why:_
-- **Group chat comparison:** time until all members have one 50-byte message, 20 messages per size.
+- _Why:_ Throughput stays at about 35 msgs/s whatever the number of clients: the bottleneck is the server writing every message to SQLite on this PC's disk, one at a time (so nothing is lost in a crash). With more clients, messages wait in that line, so latency grows almost in proportion (24 → 600 ms). GTP grows a bit faster because each message needs a SEND request plus the receiver's POLL.
+- **Group chat comparison:** time until all members have one 50-byte message, 100 messages per size.
 
 | Members | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|
-| JSON-WS avg ms | _ | _ | _ | _ |
-| GTP avg ms | _ | _ | _ | _ |
+| JSON-WS avg ms | 34.1 | 39.2 | 27.4 | 30.1 |
+| GTP avg ms | 28.2 | 30.2 | 37.0 | 32.6 |
 
-- _Why:_
+- _Why:_ Almost flat from 2 to 16 members (27–39 ms): the message is stored once (one disk write), then the server only sends a copy to each member's connection, which is fast on one PC. The small ups and downs are noise from disk spikes. Over Wi-Fi we expect it to grow with size, since each extra member is one more copy to send.
